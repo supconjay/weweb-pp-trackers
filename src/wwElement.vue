@@ -76,22 +76,46 @@
     <div v-if="content.showCalendar !== false" class="pp-card pp-calendar">
       <div class="pp-cal__bar">
         <div class="pp-cal__nav">
-          <button class="pp-iconbtn pp-iconbtn--sm" type="button" @click="shiftMonth(-1)"><svg class="pp-svg" v-bind="svgAttrs"><path :d="ic('chevron-left')"></path></svg></button>
+          <button class="pp-iconbtn pp-iconbtn--sm" type="button" @click="shift(-1)"><svg class="pp-svg" v-bind="svgAttrs"><path :d="ic('chevron-left')"></path></svg></button>
           <button class="pp-btn pp-btn--soft" type="button" @click="goToday">Today</button>
-          <button class="pp-iconbtn pp-iconbtn--sm" type="button" @click="shiftMonth(1)"><svg class="pp-svg" v-bind="svgAttrs"><path :d="ic('chevron-right')"></path></svg></button>
+          <button class="pp-iconbtn pp-iconbtn--sm" type="button" @click="shift(1)"><svg class="pp-svg" v-bind="svgAttrs"><path :d="ic('chevron-right')"></path></svg></button>
         </div>
-        <strong class="pp-cal__title">{{ monthLabel }}</strong>
+        <strong class="pp-cal__title">{{ calTitle }}</strong>
         <div class="pp-cal__views">
-          <button v-for="v in ['Month','Week','Day','List']" :key="v" class="pp-cal__view" :class="{ 'pp-cal__view--active': v === 'Month' }" type="button">{{ v }}</button>
+          <button v-for="v in ['Month','Week','Day']" :key="v" class="pp-cal__view" :class="{ 'pp-cal__view--active': v === view }" type="button" @click="setView(v)">{{ v }}</button>
         </div>
       </div>
-      <div class="pp-cal__grid pp-cal__grid--head"><span v-for="d in weekDays" :key="d">{{ d }}</span></div>
-      <div class="pp-cal__grid">
-        <div v-for="(cell, i) in calendarCells" :key="i" class="pp-cal__cell" :class="{ 'pp-cal__cell--muted': !cell.inMonth, 'pp-cal__cell--today': cell.isToday }">
-          <span class="pp-cal__num">{{ cell.day }}</span>
-          <span class="pp-cal__events">
-            <span v-for="(e, j) in cell.events" :key="j" class="pp-cal__chip" :class="`pp-cal__chip--${e.tone || 'primary'}`" @click="emitEvent(e)">{{ e.title }}</span>
-          </span>
+
+      <!-- Month view -->
+      <template v-if="view === 'Month'">
+        <div class="pp-cal__grid pp-cal__grid--head"><span v-for="d in weekDays" :key="d">{{ d }}</span></div>
+        <div class="pp-cal__grid">
+          <div v-for="(cell, i) in calendarCells" :key="i" class="pp-cal__cell" :class="{ 'pp-cal__cell--muted': !cell.inMonth, 'pp-cal__cell--today': cell.isToday }">
+            <span class="pp-cal__num">{{ cell.day }}</span>
+            <span class="pp-cal__events">
+              <span v-for="(e, j) in cell.events" :key="j" class="pp-cal__chip" :class="`pp-cal__chip--${e.tone || 'primary'}`" @click="emitEvent(e)">{{ e.title }}</span>
+            </span>
+          </div>
+        </div>
+      </template>
+
+      <!-- Week / Day time-grid view -->
+      <div v-else class="pp-tg" :class="{ 'pp-tg--day': view === 'Day' }">
+        <div class="pp-tg__head">
+          <div class="pp-tg__corner"></div>
+          <div v-for="(c, ci) in gridColumns" :key="ci" class="pp-tg__colhead" :class="{ 'pp-tg__colhead--today': c.isToday }">{{ c.label }}</div>
+        </div>
+        <div class="pp-tg__scroll">
+          <div class="pp-tg__times">
+            <div v-for="h in hours" :key="h" class="pp-tg__time"><span>{{ hourLabel(h) }}</span></div>
+          </div>
+          <div v-for="(c, ci) in gridColumns" :key="ci" class="pp-tg__col" :class="{ 'pp-tg__col--today': c.isToday }">
+            <div v-for="h in hours" :key="h" class="pp-tg__slot"></div>
+            <div v-for="(e, ei) in c.events" :key="ei" class="pp-tg__event" :class="`pp-tg__event--${e.tone || 'primary'}`" :style="eventStyle(e)" @click="emitEvent(e)">
+              <strong class="pp-tg__event-title">{{ e.title }}</strong>
+              <span class="pp-tg__event-time">{{ eventTimeLabel(e) }}</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -126,7 +150,7 @@ export default {
   props: { content: { type: Object, required: true }, uid: { type: String, required: false } },
   emits: ["trigger-event"],
   data() {
-    return { openIndex: -1, calRef: this.initialCal(), _onDocClick: null };
+    return { openIndex: -1, cursor: this.initialCursor(), view: "Month", _onDocClick: null };
   },
   mounted() {
     this._onDocClick = () => { this.openIndex = -1; };
@@ -136,8 +160,8 @@ export default {
     if (this._onDocClick) document.removeEventListener("click", this._onDocClick);
   },
   watch: {
-    "content.calendarYear"() { this.calRef = this.initialCal(); },
-    "content.calendarMonth"() { this.calRef = this.initialCal(); },
+    "content.calendarYear"() { this.cursor = this.initialCursor(); },
+    "content.calendarMonth"() { this.cursor = this.initialCursor(); },
   },
   computed: {
     jobs() {
@@ -150,7 +174,17 @@ export default {
       const out = [];
       this.jobs.forEach((j, idx) => {
         if (!j._start) return;
-        out.push({ date: j._start, title: j.assignee || j.title || "Work order", tone: this.statusTone(j.status), _index: idx, id: j.id, job: j.raw });
+        const sd = new Date(j._start);
+        if (isNaN(sd.getTime())) return;
+        const ed = j._end ? new Date(j._end) : null;
+        out.push({
+          date: j._start,
+          start: sd,
+          end: ed && !isNaN(ed.getTime()) ? ed : null,
+          title: j.assignee || j.title || "Work order",
+          tone: this.statusTone(j.status),
+          _index: idx, id: j.id, job: j.raw,
+        });
       });
       return out;
     },
@@ -172,10 +206,47 @@ export default {
       return new Date(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
     },
     weekDays() { return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; },
-    monthLabel() { return this.calRef.toLocaleString("en-US", { month: "long", year: "numeric" }); },
+    calTitle() {
+      const c = this.cursor;
+      if (this.view === "Day") return c.toLocaleString("en-US", { weekday: "short", month: "long", day: "numeric", year: "numeric" });
+      if (this.view === "Week") {
+        const s = this.weekStart(c);
+        const e = this.addDays(s, 6);
+        const sM = s.toLocaleString("en-US", { month: "short" });
+        const eM = e.toLocaleString("en-US", { month: "short" });
+        if (s.getMonth() === e.getMonth()) return `${sM} ${s.getDate()} – ${e.getDate()}, ${e.getFullYear()}`;
+        return `${sM} ${s.getDate()} – ${eM} ${e.getDate()}, ${e.getFullYear()}`;
+      }
+      return c.toLocaleString("en-US", { month: "long", year: "numeric" });
+    },
+    startHour() {
+      const n = Number(this.content.dayStartHour);
+      return isFinite(n) ? Math.max(0, Math.min(23, Math.floor(n))) : 0;
+    },
+    endHour() {
+      const n = Number(this.content.dayEndHour);
+      const v = isFinite(n) && n > 0 ? Math.floor(n) : 24;
+      return Math.max(this.startHour + 1, Math.min(24, v));
+    },
+    hours() {
+      const a = [];
+      for (let h = this.startHour; h < this.endHour; h++) a.push(h);
+      return a;
+    },
+    gridColumns() {
+      if (this.view === "Day") {
+        const d = new Date(this.cursor.getFullYear(), this.cursor.getMonth(), this.cursor.getDate());
+        return [this.makeColumn(d, true)];
+      }
+      if (this.view === "Week") {
+        const s = this.weekStart(this.cursor);
+        return [0, 1, 2, 3, 4, 5, 6].map((i) => this.makeColumn(this.addDays(s, i), false));
+      }
+      return [];
+    },
     calendarCells() {
-      const year = this.calRef.getFullYear();
-      const month = this.calRef.getMonth();
+      const year = this.cursor.getFullYear();
+      const month = this.cursor.getMonth();
       const first = new Date(year, month, 1);
       const start = new Date(first);
       start.setDate(1 - first.getDay());
@@ -274,19 +345,54 @@ export default {
         expenseAmount: g(c.expenseAmountField || "Expense Amount Rollup"),
         processPayout: this.truthy(g(c.processPayoutField || "Process Payout")),
         _start: g(c.startField || "Start"),
+        _end: g(c.endField || "End"),
       };
     },
-    initialCal() {
-      // Only honor an explicit year+month override; otherwise default to the
-      // current month (UTC) so the user never has to set it.
+    initialCursor() {
+      // Only honor an explicit year+month override; otherwise default to today
+      // (UTC) so the calendar always opens on the current day — no input needed.
       const y = Number(this.content.calendarYear);
       const m = Number(this.content.calendarMonth);
       if (y && m) return new Date(y, m - 1, 1);
       const o = this.parseDate(this.content.todayDate);
-      if (o) return new Date(o.getFullYear(), o.getMonth(), 1);
+      if (o) return new Date(o.getFullYear(), o.getMonth(), o.getDate());
       const n = new Date();
-      return new Date(n.getUTCFullYear(), n.getUTCMonth(), 1);
+      return new Date(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
     },
+    addDays(date, n) { const d = new Date(date); d.setDate(d.getDate() + n); return d; },
+    weekStart(date) { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); d.setDate(d.getDate() - d.getDay()); return d; },
+    makeColumn(d, isDay) {
+      const label = isDay
+        ? d.toLocaleString("en-US", { weekday: "long" })
+        : `${d.toLocaleString("en-US", { weekday: "short" })} ${d.getMonth() + 1}/${d.getDate()}`;
+      return { date: d, label, isToday: this.sameDay(d, this.today), events: this.eventsForDay(d) };
+    },
+    eventsForDay(d) {
+      return this.events.filter((e) => { const dd = this.parseDate(e.date); return dd && this.sameDay(dd, d); });
+    },
+    hourLabel(h) { const ap = h < 12 ? "am" : "pm"; let hr = h % 12; if (hr === 0) hr = 12; return hr + ap; },
+    utcFloat(d) { if (!d || isNaN(d.getTime())) return this.startHour; return d.getUTCHours() + d.getUTCMinutes() / 60; },
+    eventStyle(e) {
+      const HOUR = 44; // px per hour, matches .pp-tg__slot height
+      const sf = this.utcFloat(e.start);
+      let ef = e.end ? this.utcFloat(e.end) : sf + 1;
+      let s = Math.max(sf, this.startHour);
+      let en = Math.min(ef, this.endHour);
+      if (en <= s) en = Math.min(s + 0.75, this.endHour);
+      const top = (s - this.startHour) * HOUR;
+      const height = Math.max((en - s) * HOUR, 22);
+      return { top: top + "px", height: height + "px" };
+    },
+    fmtTime(d) {
+      if (!d || isNaN(d.getTime())) return "";
+      return d.toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", hour12: true });
+    },
+    eventTimeLabel(e) {
+      const s = this.fmtTime(e.start);
+      const en = e.end ? this.fmtTime(e.end) : "";
+      return en ? `${s} – ${en}` : s;
+    },
+    setView(v) { this.view = v; },
     parseDate(str) {
       if (!str) return null;
       const m = String(str).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -319,12 +425,16 @@ export default {
     emitEvent(e) {
       this.$emit("trigger-event", { name: "eventClick", event: { index: e._index, id: e.id, job: e.job || {} } });
     },
-    shiftMonth(delta) {
-      const d = new Date(this.calRef); d.setMonth(d.getMonth() + delta); this.calRef = d;
+    shift(delta) {
+      const d = new Date(this.cursor);
+      if (this.view === "Month") d.setMonth(d.getMonth() + delta);
+      else if (this.view === "Week") d.setDate(d.getDate() + 7 * delta);
+      else d.setDate(d.getDate() + delta);
+      this.cursor = d;
       this.$emit("trigger-event", { name: "monthChange", event: { year: d.getFullYear(), month: d.getMonth() + 1 } });
     },
     goToday() {
-      const t = this.today; this.calRef = new Date(t.getFullYear(), t.getMonth(), 1);
+      const t = this.today; this.cursor = new Date(t.getFullYear(), t.getMonth(), t.getDate());
       this.$emit("trigger-event", { name: "monthChange", event: { year: t.getFullYear(), month: t.getMonth() + 1 } });
     },
   },
@@ -341,7 +451,7 @@ export default {
   --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --info: #3b82f6;
   --primary: var(--pp-primary, #10b981); --accent: var(--pp-accent, #6366f1); --radius: var(--pp-radius, 16px);
   box-sizing: border-box; width: 100%; max-width: 100%; container-type: inline-size; color: var(--text);
-  display: flex; flex-direction: column; gap: 22px;
+  display: flex; flex-direction: column; gap: 28px;
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased; font-size: 14px; line-height: 1.45;
 }
@@ -452,6 +562,33 @@ export default {
 .pp-cal__chip--warning { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
 .pp-cal__chip--danger { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
 .pp-cal__chip--muted { background: var(--surface-3); color: var(--text-muted); }
+
+/* time grid (week / day) */
+.pp-tg { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.pp-tg__head { display: flex; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.pp-tg__corner { width: 56px; flex: none; border-right: 1px solid var(--border); }
+.pp-tg__colhead { flex: 1 1 0; min-width: 0; text-align: center; padding: 8px 4px; font-size: 12px; font-weight: 700; color: var(--text-muted); border-left: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-tg__colhead:first-of-type { border-left: none; }
+.pp-tg__colhead--today { color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.pp-tg__scroll { display: flex; max-height: 560px; overflow-y: auto; }
+.pp-tg__times { width: 56px; flex: none; border-right: 1px solid var(--border); }
+.pp-tg__time { height: 44px; position: relative; }
+.pp-tg__time span { position: absolute; top: -8px; right: 6px; font-size: 10.5px; font-weight: 600; color: var(--text-subtle); background: var(--surface); padding: 0 2px; }
+.pp-tg__time:first-child span { top: 2px; }
+.pp-tg__col { flex: 1 1 0; min-width: 0; position: relative; border-left: 1px solid var(--border); }
+.pp-tg__col:first-of-type { border-left: none; }
+.pp-tg__col--today { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.pp-tg__slot { height: 44px; border-top: 1px solid var(--border); }
+.pp-tg__slot:first-child { border-top: none; }
+.pp-tg__event { position: absolute; left: 3px; right: 3px; padding: 3px 6px; border-radius: 6px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; gap: 1px; border-left: 3px solid currentColor; background: color-mix(in srgb, var(--primary) 16%, var(--surface)); color: var(--primary); transition: filter .15s; }
+.pp-tg__event:hover { filter: brightness(0.97); }
+.pp-tg__event-title { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.pp-tg__event-time { font-size: 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-tg__event--info { background: color-mix(in srgb, var(--info) 16%, var(--surface)); color: var(--info); }
+.pp-tg__event--success { background: color-mix(in srgb, var(--success) 16%, var(--surface)); color: var(--success); }
+.pp-tg__event--warning { background: color-mix(in srgb, var(--warning) 16%, var(--surface)); color: var(--warning); }
+.pp-tg__event--danger { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); color: var(--danger); }
+.pp-tg__event--muted { background: var(--surface-3); color: var(--text-muted); }
 .pp-svg { display: block; }
 
 /* Responsive to the element's own width */

@@ -72,6 +72,8 @@ export default {
     calendarYear: { label: { en: "Calendar year (0 = current)" }, type: "Number", defaultValue: 0, bindable: true },
     calendarMonth: { label: { en: "Calendar month (0 = current)" }, type: "Number", options: { min: 0, max: 12 }, defaultValue: 0, bindable: true },
     todayDate: { label: { en: "Today override (blank = auto)" }, type: "Text", defaultValue: "", bindable: true },
+    dayStartHour: { label: { en: "Week/Day start hour (0-23)" }, type: "Number", options: { min: 0, max: 23, step: 1 }, defaultValue: 0, bindable: true },
+    dayEndHour: { label: { en: "Week/Day end hour (1-24)" }, type: "Number", options: { min: 1, max: 24, step: 1 }, defaultValue: 24, bindable: true },
 
     primaryColor: { label: { en: "Primary color" }, type: "Color", defaultValue: "#10b981", bindable: true },
     accentColor: { label: { en: "Accent color" }, type: "Color", defaultValue: "#6366f1", bindable: true },
