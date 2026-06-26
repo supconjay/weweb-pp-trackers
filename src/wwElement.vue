@@ -64,7 +64,7 @@
           <div class="pp-job__actions">
             <button class="pp-btn pp-btn--primary pp-job__btn" type="button" @click="act('schedule', i)">{{ content.scheduleLabel }}</button>
             <button v-if="job.assignee" class="pp-btn pp-btn--soft pp-job__btn" type="button" @click="act('assign', i)">{{ content.assignLabel }}</button>
-            <button v-if="job.processPayout" class="pp-btn pp-btn--accent pp-job__btn" type="button" @click="act('processPayout', i)">{{ content.processPayoutLabel }}</button>
+            <button v-if="job.showPayout" class="pp-btn pp-btn--accent pp-job__btn" type="button" @click="act('processPayout', i)">{{ content.processPayoutLabel }}</button>
           </div>
         </article>
 
@@ -344,9 +344,19 @@ export default {
         material: g(c.materialField || "Material"),
         expenseAmount: g(c.expenseAmountField || "Expense Amount Rollup"),
         processPayout: this.truthy(g(c.processPayoutField || "Process Payout")),
+        trackerStatus: this.asText(g(c.trackerStatusField || "Tracker Status")),
+        // Payout button: Process Payout is false AND tracker status is complete.
+        showPayout: !this.truthy(g(c.processPayoutField || "Process Payout"))
+          && this.statusMatches(this.asText(g(c.trackerStatusField || "Tracker Status")), c.payoutStatusMatch || "Complete"),
         _start: g(c.startField || "Start"),
         _end: g(c.endField || "End"),
       };
+    },
+    statusMatches(value, match) {
+      const v = (value || "").toLowerCase().trim();
+      const m = (match || "").toLowerCase().trim();
+      if (!m) return false;
+      return v === m || v.indexOf(m) !== -1;
     },
     initialCursor() {
       // Only honor an explicit year+month override; otherwise default to today

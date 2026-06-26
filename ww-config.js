@@ -33,9 +33,9 @@ export default {
       // Accepts a plain array OR a full WeWeb collection { data: [...] }.
       // Defaults below mirror the Airtable "Project Tracker" field names.
       defaultValue: [
-        { id: "rech1fB4klxYI2Vxp", display: "JOB#11 - Sarat Painting and Renovation LLC", work_order_assignee_name: ["Sarat Painting and Renovation LLC"], "Job ID (from Projects)": [11], assignee_headshot: [], Start: "", End: "", "Number of Tasks": 0, "Completed Tasks": 0, Status: "Canceled", tag_name: [], "Payout Amount": 0, Material: 0, "Expense Amount Rollup": 0, "Process Payout": true },
-        { id: "recCOUAwrx6D8Lk3h", display: "JOB#11 - Jay Helvey", work_order_assignee_name: ["Jay Helvey"], "Job ID (from Projects)": [11], assignee_headshot: [], Start: "2026-06-22T15:47:00.000Z", End: "2026-06-22T17:47:00.000Z", "Number of Tasks": 2, "Completed Tasks": 2, Status: "In Progress", tag_name: ["Plumbing"], "Payout Amount": 56, Material: 2, "Expense Amount Rollup": 0, "Process Payout": false },
-        { id: "recRopcYsmmTsmkUE", display: "JOB#11 - NO DUST PRO CLEANERS", work_order_assignee_name: ["NO DUST PRO CLEANERS"], "Job ID (from Projects)": [11], assignee_headshot: [], Start: "2026-06-24T15:47:00.000Z", End: "2026-06-24T17:47:00.000Z", "Number of Tasks": 0, "Completed Tasks": 0, Status: "Finish", tag_name: [], "Payout Amount": 0, Material: 0, "Expense Amount Rollup": 0, "Process Payout": false },
+        { id: "rech1fB4klxYI2Vxp", display: "JOB#11 - Sarat Painting and Renovation LLC", work_order_assignee_name: ["Sarat Painting and Renovation LLC"], "Job ID (from Projects)": [11], assignee_headshot: [], Start: "", End: "", "Number of Tasks": 0, "Completed Tasks": 0, Status: "Canceled", "Tracker Status": "Canceled", tag_name: [], "Payout Amount": 0, Material: 0, "Expense Amount Rollup": 0, "Process Payout": true },
+        { id: "recCOUAwrx6D8Lk3h", display: "JOB#11 - Jay Helvey", work_order_assignee_name: ["Jay Helvey"], "Job ID (from Projects)": [11], assignee_headshot: [], Start: "2026-06-22T15:47:00.000Z", End: "2026-06-22T17:47:00.000Z", "Number of Tasks": 2, "Completed Tasks": 2, Status: "In Progress", "Tracker Status": "In Progress", tag_name: ["Plumbing"], "Payout Amount": 56, Material: 2, "Expense Amount Rollup": 0, "Process Payout": false },
+        { id: "recRopcYsmmTsmkUE", display: "JOB#11 - NO DUST PRO CLEANERS", work_order_assignee_name: ["NO DUST PRO CLEANERS"], "Job ID (from Projects)": [11], assignee_headshot: [], Start: "2026-06-24T15:47:00.000Z", End: "2026-06-24T17:47:00.000Z", "Number of Tasks": 0, "Completed Tasks": 0, Status: "Finish", "Tracker Status": "Complete", tag_name: [], "Payout Amount": 0, Material: 0, "Expense Amount Rollup": 0, "Process Payout": false },
       ],
     },
 
@@ -57,6 +57,8 @@ export default {
     materialField: { label: { en: "Field: material" }, type: "Text", defaultValue: "Material", bindable: true, section: "settings" },
     expenseAmountField: { label: { en: "Field: expense amount" }, type: "Text", defaultValue: "Expense Amount Rollup", bindable: true, section: "settings" },
     processPayoutField: { label: { en: "Field: process payout (bool)" }, type: "Text", defaultValue: "Process Payout", bindable: true, section: "settings" },
+    trackerStatusField: { label: { en: "Field: tracker status" }, type: "Text", defaultValue: "Tracker Status", bindable: true, section: "settings" },
+    payoutStatusMatch: { label: { en: "Payout button: tracker status =" }, type: "Text", defaultValue: "Complete", bindable: true, section: "settings" },
 
     // ---- money row labels ----
     payoutLabel: { label: { en: "Payout label" }, type: "Text", defaultValue: "Payout Amount", bindable: true },
